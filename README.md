@@ -30,7 +30,3 @@ To verify broker failure handling, run `docker compose stop redis` and upload a 
 4. The worker replaces the thumbnail file atomically, marks the job complete in SQLite, and acknowledges the successful task. A repeat delivery skips a completed job.
 
 Read [views.py](thumbnails/views.py) for the HTTP flow, [tasks.py](thumbnails/tasks.py) for the worker and its retry logic, and [images.py](thumbnails/images.py) for validation and resizing.
-
-## Hosted deployment
-
-The Compose stack uses SQLite and shared file storage for local use. A hosted deployment can use PostgreSQL for job records and object storage for images, with the API and workers deployed independently. Add authenticated file access and monitor queue age and job failures. A persistent outbox can track and retry publication if a process stops between committing a job and sending its task message to Redis.
