@@ -1,10 +1,10 @@
 # Thumbnail Generator
 
-A small Django app that uses Celery and Redis to resize uploaded photos in the background. Upload a JPEG or PNG, watch the job status, and view the original beside a thumbnail that fits within 200 × 200 pixels.
+A Django app that generates image thumbnails in the background using Celery and Redis. The upload page tracks job status and displays the original alongside a thumbnail that fits within 200 × 200 pixels.
 
 ## Run locally
 
-Start Docker Desktop, then run these commands from the `thumbnail-generator` folder.
+With Docker running, start the services from the repository root.
 
 ```powershell
 docker compose up -d --build --wait
@@ -12,20 +12,15 @@ docker compose up -d --build --wait
 
 Open [localhost:8001](http://localhost:8001/) and upload a photo up to 5 MB. The API also limits images to 20 million pixels. Smaller images keep their original size.
 
-```powershell
-docker compose logs --tail=25 worker
-docker compose exec web python manage.py test
-```
+Run the test suite with `docker compose exec web python manage.py test`. Stop the stack with `docker compose down`. The database, images, and Redis data persist in named volumes.
 
-Use `docker compose down` when you're done. The database and image files persist in a named volume.
+## Verify background processing
 
-## Two-minute interview demo
+1. Run `docker compose stop worker`, then upload a photo. The job stays **Queued**. Open **View job data** to see the job ID and status.
+2. Run `docker compose exec -T redis redis-cli LLEN thumbnail-generator:thumbnails` to count the waiting messages. If the queue was empty before the upload, this returns `1`.
+3. Run `docker compose start worker`. The job changes to **Completed** and the thumbnail appears. Run `docker compose logs --tail=20 worker` to see the task receipt and completion.
 
-1. Upload a photo and show the original and generated thumbnail. Open **View job data** to see the JSON status and image URLs.
-2. Run `docker compose stop worker`, then upload another photo. The page stays **Queued** because Redis is holding the job.
-3. Run `docker compose start worker`. The page updates to **Completed** and displays the thumbnail. Use `docker compose logs --tail=20 worker` to show the worker receiving and completing the task.
-
-To show how the API handles a broker outage, stop **Redis** with `docker compose stop redis` and upload a photo. The page shows that the queue is unavailable and the API records the job as failed. Restore the broker with `docker compose start redis` and upload again.
+To verify broker failure handling, run `docker compose stop redis` and upload a photo. The API returns HTTP `503` and records the job as failed. Restore the broker with `docker compose start redis` before uploading again.
 
 ## How it works
 
@@ -36,8 +31,6 @@ To show how the API handles a broker outage, stop **Redis** with `docker compose
 
 Read [views.py](thumbnails/views.py) for the HTTP flow, [tasks.py](thumbnails/tasks.py) for the worker and its retry logic, and [images.py](thumbnails/images.py) for validation and resizing.
 
-**Interview explanation.** “The API saves the upload and returns a job ID. Redis holds the job message, and a separate Celery worker does the image processing. The browser can show the current status through Django. I can stop the worker and prove that an accepted job waits in Redis until processing resumes.”
-
 ## Hosted deployment
 
-This Compose stack is a local demo. A hosted version would use PostgreSQL for job records and shared object storage for originals and thumbnails, with the API and workers deployed independently. Add authenticated access to uploaded files and monitor queue age and failed jobs. If accepted jobs need to survive an interruption between committing the database row and publishing to Redis, use a persistent outbox to track and retry publication.
+The Compose stack uses SQLite and shared file storage for local use. A hosted deployment can use PostgreSQL for job records and object storage for images, with the API and workers deployed independently. Add authenticated file access and monitor queue age and job failures. A persistent outbox can track and retry publication if a process stops between committing a job and sending its task message to Redis.
