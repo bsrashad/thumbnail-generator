@@ -1,0 +1,53 @@
+name: thumbnail-generator
+
+x-app: &app
+  image: thumbnail-generator:local
+  build: .
+  environment:
+    THUMBNAIL_DATA_DIR: /data
+    CELERY_BROKER_URL: redis://redis:6379/0
+  volumes:
+    - app-data:/data
+
+services:
+  redis:
+    image: redis:7.4-alpine
+    command: [redis-server, --appendonly, "yes", --maxmemory-policy, noeviction]
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 3s
+      timeout: 2s
+      retries: 15
+
+  migrate:
+    <<: *app
+    command: [python, manage.py, migrate, --noinput]
+
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:8001:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: [CMD, python, -c, "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health/', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: [celery, -A, config, worker, --concurrency=1, --queues=thumbnails, --loglevel=INFO]
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    stop_grace_period: 30s
+
+volumes:
+  app-data:
+  redis-data:

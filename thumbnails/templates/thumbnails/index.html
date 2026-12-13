@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thumbnail Generator</title>
+  <style>{% include "thumbnails/styles.css" %}</style>
+</head>
+<body>
+  <main>
+    <header class="page-header">
+      <h1>Thumbnail Generator</h1>
+      <p>Upload a photo to create a thumbnail up to 200 × 200 pixels.</p>
+    </header>
+
+    <div class="workspace">
+      <section class="panel" aria-labelledby="upload-heading">
+        <h2 id="upload-heading">Upload photo</h2>
+        <form id="upload-form" action="{% url 'submit-job' %}" method="post" enctype="multipart/form-data">
+          {% csrf_token %}
+          <label class="file-picker" for="image">
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <span class="file-name" id="file-name">Choose an image</span>
+            <span class="file-hint" id="file-hint">JPEG or PNG, up to 5 MB</span>
+            <input id="image" name="image" type="file" accept="image/jpeg,image/png"
+                   aria-describedby="file-hint" required>
+          </label>
+          <button id="submit" type="submit">Generate thumbnail</button>
+        </form>
+      </section>
+
+      <section class="panel" aria-labelledby="status-heading">
+        <h2 id="status-heading">Job status</h2>
+        <div id="status" class="status" data-state="idle" role="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div>
+            <strong id="status-title">Waiting for an upload</strong>
+            <p id="status-detail" class="status-detail">Your job status will appear here.</p>
+          </div>
+        </div>
+        <a id="status-link" class="status-link" hidden>View job data</a>
+      </section>
+    </div>
+
+    <section id="results" class="results" aria-labelledby="results-heading" hidden>
+      <h2 id="results-heading">Result</h2>
+      <div class="workspace">
+        <figure class="panel preview">
+          <figcaption>Original</figcaption>
+          <div class="preview-frame"><img id="original" alt="Your uploaded photo"></div>
+        </figure>
+        <figure class="panel preview">
+          <figcaption>Thumbnail</figcaption>
+          <div class="preview-frame"><img id="thumbnail" alt="Generated thumbnail"></div>
+        </figure>
+      </div>
+    </section>
+  </main>
+  <script>{% include "thumbnails/upload.js" %}</script>
+</body>
+</html>
